@@ -1,0 +1,73 @@
+#include <Arduino.h>
+#include <FastLED.h>
+
+// ── Konfiguration ─────────────────────────────────────────────
+#define PIN_BUTTON   41   // K2-Knopf
+#define PIN_ANALOG   5    // analoger Eingang (unverändert)
+
+// Eingebaute WS2812-LED des ESP32-S3 DevKit C-1
+#define PIN_LED_BUILTIN  48
+#define NUM_LEDS_BUILTIN 1
+
+// Externe NeoPixel-Kette (falls vorhanden, sonst NUM_LEDS_EXT = 0)
+#define PIN_LED_EXT  4    // GPIO der externen LED-Kette (anpassen!)
+#define NUM_LEDS_EXT 0    // Anzahl externer LEDs (0 = keine)
+
+// Gelb: volles Rot + volles Grün, kein Blau
+#define YELLOW CRGB(255, 200, 0)
+#define OFF    CRGB(0, 0, 0)
+// ──────────────────────────────────────────────────────────────
+
+CRGB leds_builtin[NUM_LEDS_BUILTIN];
+
+#if NUM_LEDS_EXT > 0
+CRGB leds_ext[NUM_LEDS_EXT];
+#endif
+
+bool buttonWasPressed = false;
+bool ledsOn = false;
+
+void setAllLeds(CRGB color) {
+  for (int i = 0; i < NUM_LEDS_BUILTIN; i++) {
+    leds_builtin[i] = color;
+  }
+#if NUM_LEDS_EXT > 0
+  for (int i = 0; i < NUM_LEDS_EXT; i++) {
+    leds_ext[i] = color;
+  }
+#endif
+  FastLED.show();
+}
+
+void setup() {
+  Serial.begin(115200);
+  delay(1000);
+  Serial.println("SETUP BEGIN");
+
+  pinMode(PIN_BUTTON, INPUT_PULLUP);
+
+  FastLED.addLeds<WS2812, PIN_LED_BUILTIN, GRB>(leds_builtin, NUM_LEDS_BUILTIN);
+#if NUM_LEDS_EXT > 0
+  FastLED.addLeds<WS2812, PIN_LED_EXT, GRB>(leds_ext, NUM_LEDS_EXT);
+#endif
+  FastLED.setBrightness(80);
+
+  setAllLeds(OFF);
+
+  analogReadResolution(8);
+  Serial.println("SETUP DONE");
+}
+
+void loop() {
+  bool buttonPressed = (digitalRead(PIN_BUTTON) == LOW);
+
+  if (buttonPressed && !buttonWasPressed) {
+    // Flanke: Knopf gerade gedrückt → umschalten
+    ledsOn = !ledsOn;
+    setAllLeds(ledsOn ? YELLOW : OFF);
+    Serial.printf("Button: LEDs %s\n", ledsOn ? "GELB AN" : "AUS");
+  }
+
+  buttonWasPressed = buttonPressed;
+  delay(20);
+}
